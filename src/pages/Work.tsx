@@ -1,7 +1,8 @@
-import { useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link, useSearchParams } from "react-router"
 import { archive, projects } from "../content.ts"
-import { githubRepos } from "../githubRepos.ts"
+import { githubRepos, incomingRepos, type GithubRepo } from "../githubRepos.ts"
+import { loadNewRepos } from "../githubLive.ts"
 import { usePageTitle } from "../usePageTitle.ts"
 
 const pageSize = 9
@@ -20,8 +21,22 @@ type Card = {
   owner?: string
 }
 
-const cards: Card[] = [
-  ...projects.map((project) => ({
+function repoCard(item: GithubRepo): Card {
+  return {
+    key: item.repo,
+    title: item.title,
+    summary: item.summary,
+    label: item.language || "Repo",
+    badge: "Public",
+    href: item.repo,
+    external: true,
+    live: item.live,
+    repo: item.repo,
+    owner: item.owner,
+  }
+}
+
+const featured: Card[] = projects.map((project) => ({
     key: project.slug,
     title: project.title,
     summary: project.summary,
@@ -33,7 +48,17 @@ const cards: Card[] = [
     live: project.live,
     repo: project.repo,
     owner: project.repo?.includes("JoeGakumo21") ? "JoeGakumo21" : project.repo ? "JoeGakumo212" : undefined,
-  })),
+  }))
+
+const leadRepos = new Set([
+  "https://github.com/joegakumo212/csw-final",
+  "https://github.com/joegakumo212/x-uk-goods",
+])
+
+const lead: Card[] = githubRepos.filter((item) => leadRepos.has(item.repo.toLowerCase())).map(repoCard)
+const incoming: Card[] = incomingRepos.map(repoCard)
+
+const listed: Card[] = [
   ...archive.map((item) => ({
     key: item.repo,
     title: item.title,
@@ -47,24 +72,43 @@ const cards: Card[] = [
     repo: item.repo,
     owner: item.repo.includes("JoeGakumo21") ? "JoeGakumo21" : "JoeGakumo212",
   })),
-  ...githubRepos.map((item) => ({
-    key: item.repo,
-    title: item.title,
-    summary: item.summary,
-    label: item.language || "Repo",
-    badge: "Public",
-    href: item.repo,
-    external: true,
-    live: item.live,
-    repo: item.repo,
-    owner: item.owner,
-  })),
+  ...githubRepos.filter((item) => !leadRepos.has(item.repo.toLowerCase())).map(repoCard),
 ]
+
+const knownRepos = new Set(
+  [...incoming, ...lead, ...featured, ...listed]
+    .map((card) => card.repo?.toLowerCase())
+    .filter((repo): repo is string => Boolean(repo)),
+)
 
 export function Work() {
   usePageTitle("Work")
   const [params, setParams] = useSearchParams()
+  const [fresh, setFresh] = useState<Card[]>([])
+  const [syncNote, setSyncNote] = useState("Checking GitHub for new repositories.")
   const query = params.get("q") ?? ""
+  const cards = useMemo(() => [...fresh, ...incoming, ...lead, ...featured, ...listed], [fresh])
+
+  useEffect(() => {
+    let cancel = false
+    loadNewRepos(knownRepos)
+      .then((additions) => {
+        if (cancel) return
+        setFresh(additions.map(repoCard))
+        setSyncNote(
+          additions.length === 0
+            ? "Public repositories are up to date with GitHub."
+            : `Added ${additions.length} new public ${additions.length === 1 ? "repository" : "repositories"} from GitHub.`,
+        )
+      })
+      .catch(() => {
+        if (!cancel) setSyncNote("Showing the saved list. GitHub could not be checked just now.")
+      })
+    return () => {
+      cancel = true
+    }
+  }, [])
+
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase()
     if (!needle) return cards
@@ -75,7 +119,7 @@ export function Work() {
         .toLowerCase()
         .includes(needle),
     )
-  }, [query])
+  }, [cards, query])
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
   const page = useMemo(() => {
     if (filtered.length === 0) return 1
@@ -112,6 +156,7 @@ export function Work() {
           Public repositories from JoeGakumo212 and JoeGakumo21, plus the two
           systems named on the November 2026 CV. Private repositories are not listed.
         </p>
+        <p className="sync-note">{syncNote}</p>
         <form className="project-search" role="search" onSubmit={(event) => event.preventDefault()}>
           <label htmlFor="project-query">Search projects or GitHub</label>
           <input

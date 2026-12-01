@@ -7,7 +7,26 @@ export type GithubRepo = {
   live?: string
 }
 
+// New public repositories are inserted here by scripts/sync-repos.mjs.
+export const incomingRepos: GithubRepo[] = []
+
 export const githubRepos: GithubRepo[] = [
+  {
+    title: "CSW Final",
+    summary:
+      "A Next.js and TypeScript site. Its document title is Correctional Service Week & Conference 2026.",
+    repo: "https://github.com/JoeGakumo212/CSW-Final",
+    owner: "JoeGakumo212",
+    language: "TypeScript",
+  },
+  {
+    title: "X UK Goods",
+    summary:
+      "A Python application with a FastAPI backend and a template frontend. The backend routes cover auth, a catalog, orders, and admin.",
+    repo: "https://github.com/JoeGakumo212/X-UK-Goods",
+    owner: "JoeGakumo212",
+    language: "Python",
+  },
   {
     title: "AuthInMern",
     summary: "Public repository AuthInMern on JoeGakumo212.",
